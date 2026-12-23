@@ -101,6 +101,26 @@ jobs:
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
       - run: nix build --print-build-logs --no-link .#crychic
 
+  macos:
+    name: macOS (Apple Silicon)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: NixOS/nix-installer-action@v1
+        with:
+          extra-conf: |
+            experimental-features = nix-command flakes
+      - uses: cachix/cachix-action@v18
+        with:
+          name: crychic
+          skipPush: true
+      - name: Run core tests
+        run: nix build --print-build-logs --no-link .#checks.aarch64-darwin.go-test-core
+      - name: Run UI tests
+        run: nix build --print-build-logs --no-link .#checks.aarch64-darwin.go-test-ui
+      - name: Build the macOS application
+        run: nix build --print-build-logs --no-link .#packages.aarch64-darwin.crychic
+
   dist:
     name: dist (${{ matrix.platform }})
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
