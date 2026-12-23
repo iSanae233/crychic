@@ -109,3 +109,37 @@ func TestSyncAppliesInDependencyOrder(t *testing.T) {
 		}
 	})
 }
+
+func TestImagePackDiscoveryRevision(t *testing.T) {
+	t.Parallel()
+	svc := newHicliTestService(t, http.NotFoundHandler())
+	roomID := id.RoomID("!discovery:example.org")
+	name := "Stickers"
+	apply := func(batch *jsoncmd.SyncComplete, changed bool) {
+		t.Helper()
+		before := svc.ImagePackDiscoveryRevision()
+		svc.applySyncComplete(batch)
+		if (svc.ImagePackDiscoveryRevision() != before) != changed {
+			t.Fatalf("unexpected discovery invalidation for %+v", batch)
+		}
+	}
+	apply(&jsoncmd.SyncComplete{Rooms: map[id.RoomID]*jsoncmd.SyncRoom{
+		roomID: {Meta: &database.Room{ID: roomID, Name: &name}},
+	}}, true)
+	apply(&jsoncmd.SyncComplete{Rooms: map[id.RoomID]*jsoncmd.SyncRoom{
+		roomID: {Meta: &database.Room{ID: roomID, Name: &name}},
+	}}, false)
+	apply(&jsoncmd.SyncComplete{Rooms: map[id.RoomID]*jsoncmd.SyncRoom{
+		roomID: {State: map[event.Type]map[string]database.EventRowID{stateImagePack: {"pack": 1}}},
+	}}, true)
+	apply(&jsoncmd.SyncComplete{Rooms: map[id.RoomID]*jsoncmd.SyncRoom{
+		roomID: {Events: []*database.Event{{Type: event.EventRedaction.Type}}},
+	}}, false)
+	apply(&jsoncmd.SyncComplete{Rooms: map[id.RoomID]*jsoncmd.SyncRoom{
+		roomID: {Events: []*database.Event{{Type: stateImagePack.Type, RedactedBy: "$redaction"}}},
+	}}, true)
+	apply(&jsoncmd.SyncComplete{AccountData: map[event.Type]*database.AccountData{
+		accountDataImagePackRooms: {Content: jsontext.Value(`{"rooms":{}}`)},
+	}}, true)
+	apply(&jsoncmd.SyncComplete{LeftRooms: []id.RoomID{roomID}}, true)
+}

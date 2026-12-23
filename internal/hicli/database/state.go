@@ -8,6 +8,7 @@ package database
 
 import (
 	"context"
+	"encoding/json/v2"
 	"fmt"
 	"slices"
 	"strings"
@@ -115,6 +116,15 @@ func (csq *CurrentStateQuery) Get(ctx context.Context, roomID id.RoomID, eventTy
 
 func (csq *CurrentStateQuery) GetByType(ctx context.Context, roomID id.RoomID, typ event.Type) ([]*Event, error) {
 	return csq.QueryMany(ctx, getCurrentRoomStateBaseQuery+`WHERE cs.room_id = $1 AND cs.event_type = $2`, roomID, typ.Type)
+}
+
+// GetByTypes returns matching state using the room and event-type index.
+func (csq *CurrentStateQuery) GetByTypes(ctx context.Context, rooms []id.RoomID, first, second event.Type) ([]*Event, error) {
+	raw, err := json.Marshal(rooms)
+	if err != nil {
+		return nil, err
+	}
+	return csq.QueryMany(ctx, getCurrentRoomStateBaseQuery+`WHERE cs.room_id IN (SELECT value FROM json_each($1)) AND cs.event_type IN ($2, $3)`, string(raw), first.Type, second.Type)
 }
 
 func (csq *CurrentStateQuery) GetAll(ctx context.Context, roomID id.RoomID) ([]*Event, error) {

@@ -2519,6 +2519,12 @@ imagePackRemoved: 削除
 imagePackImportPrivacy: 暗号化されたルームであっても、パックの画像はホームサーバー上に暗号化されずに保存されます。
 
 imagePackTabSubscribed: 登録済み
+imagePackTabDiscover: 探す
+stickerSubscriptionsHint: 「探す」からパックを見つけるか、ステッカーメッセージから登録できます。
+imagePackSearchPacks: パックを検索
+imagePackDiscoveryEmpty: 利用できるパックがありません
+imagePackDiscoveryEmptyHint: 参加済みのルームやスペースにあるパックがここに表示されます。
+imagePackNoMatchingPacks: 一致するパックがありません
 imagePackTabPersonal: 個人
 imagePackSourceRoom: 元のルーム
 imagePackOpenRoom: ルームの詳細を開く

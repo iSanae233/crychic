@@ -2774,6 +2774,12 @@ imagePackRemoved: Removed
 imagePackImportPrivacy: Pack images are stored unencrypted on the homeserver, even in encrypted rooms.
 
 imagePackTabSubscribed: Subscribed
+imagePackTabDiscover: Discover
+stickerSubscriptionsHint: Find packs in Discover or subscribe from a sticker message.
+imagePackSearchPacks: Search packs
+imagePackDiscoveryEmpty: No packs to discover
+imagePackDiscoveryEmptyHint: Packs from rooms and spaces you have joined will appear here.
+imagePackNoMatchingPacks: No matching packs
 imagePackTabPersonal: Personal
 imagePackSourceRoom: Source Room
 imagePackOpenRoom: Open room details

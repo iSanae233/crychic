@@ -11,6 +11,7 @@ import (
 	"hash/maphash"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/tidwall/gjson"
@@ -103,6 +104,11 @@ func roomImagePackEvents(events []*database.Event) map[roomImagePackKey]*databas
 func (s *Service) cachedImagePackAccountData(ctx context.Context, current, legacy event.Type) jsontext.Value {
 	if s.client.Account == nil {
 		return nil
+	}
+	if current == accountDataImagePackRooms {
+		if confirmed := s.imagePackWatchConfirmed.Load(); confirmed != nil && *confirmed != nil {
+			return *confirmed
+		}
 	}
 	for _, typ := range []event.Type{current, legacy} {
 		if data, err := s.client.DB.AccountData.GetGlobal(ctx, s.client.Account.UserID, typ); err == nil && data != nil && len(data.Content) > 0 {
@@ -314,6 +320,69 @@ func (s *Service) ImagePackSubscriptions(ctx context.Context) []ImagePackSubscri
 		list = append(list, sub)
 	}
 	return list
+}
+
+// DiscoverableImagePack is a valid image pack in a joined room or space.
+type DiscoverableImagePack struct {
+	ImagePackSubscription
+	Watched bool
+}
+
+// ImagePackDiscoveryRevision changes when cached pack sources or subscriptions change.
+func (s *Service) ImagePackDiscoveryRevision() uint64 {
+	if s == nil {
+		return 0
+	}
+	return s.imagePackDiscoveryRevision.Load()
+}
+
+// IsImagePackWatched checks a single account-data reference without loading room packs.
+func (s *Service) IsImagePackWatched(ctx context.Context, roomID id.RoomID, stateKey string) bool {
+	if s == nil || s.client == nil || s.client.DB == nil || s.client.Account == nil {
+		return false
+	}
+	return slices.Contains(ParseImagePackRooms(s.cachedImagePackAccountData(ctx, accountDataImagePackRooms, accountDataEmoteRooms))[roomID], stateKey)
+}
+
+// DiscoverImagePacks discovers cached room packs without joining rooms or making network requests.
+func (s *Service) DiscoverImagePacks(ctx context.Context) []DiscoverableImagePack {
+	if s == nil || s.client == nil || s.client.DB == nil || s.client.Account == nil {
+		return nil
+	}
+	var rooms []id.RoomID
+	s.store.WithRLock(func(st *state.Store) { rooms = slices.Collect(maps.Keys(st.Rooms)) })
+	if len(rooms) == 0 {
+		return nil
+	}
+	events, err := s.client.DB.CurrentState.GetByTypes(ctx, rooms, stateImagePack, stateRoomEmotes)
+	if err != nil {
+		return nil
+	}
+	watched := ParseImagePackRooms(s.cachedImagePackAccountData(ctx, accountDataImagePackRooms, accountDataEmoteRooms))
+	var packs []DiscoverableImagePack
+	for key, evt := range roomImagePackEvents(events) {
+		if evt.RedactedBy != "" || !s.joinedRoom(key.roomID) {
+			continue
+		}
+		name, avatar := s.imagePackRoomDisplay(key.roomID)
+		parsed := s.imagePacks.parse(evt.Content, "").pack("", name, avatar, "")
+		if parsed == nil {
+			continue
+		}
+		packs = append(packs, DiscoverableImagePack{
+			ImagePackSubscription: ImagePackSubscription{
+				RoomID: key.roomID, StateKey: key.stateKey, Name: parsed.Name,
+				RoomName: name, AvatarMXC: parsed.AvatarMXC, Count: len(parsed.Emojis), Available: true,
+			},
+			Watched: slices.Contains(watched[key.roomID], key.stateKey),
+		})
+	}
+	slices.SortFunc(packs, func(a, b DiscoverableImagePack) int {
+		return cmp.Or(cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)),
+			cmp.Compare(strings.ToLower(a.RoomName), strings.ToLower(b.RoomName)),
+			cmp.Compare(a.RoomID, b.RoomID), cmp.Compare(a.StateKey, b.StateKey))
+	})
+	return packs
 }
 
 // GetRoomImagePackItems returns all images (stickers and emoticons) in a cached room pack.

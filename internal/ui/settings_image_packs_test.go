@@ -30,10 +30,15 @@ func TestStickersAndPersonalCollectionSettings(t *testing.T) {
 			if driver.Exists("id:personal-sticker-list") {
 				t.Fatal("personal list already mounted on subscribed tab")
 			}
+			driver.Find("text:Find packs in Discover or subscribe from a sticker message.")
+			driver.Press(`role:radio "Discover"`)
+			driver.Settle()
+			driver.Find("text:No packs to discover")
+			driver.Find("label:Search packs")
 			driver.Press("text:Personal")
 			driver.Settle()
 			driver.Find("text:No saved items yet.")
-			driver.Press("text:Subscribed")
+			driver.Press(`role:radio "Subscribed"`)
 			driver.Settle()
 			driver.Find("text:No subscribed packs yet.")
 		})
@@ -169,5 +174,41 @@ func TestPersonalCollectionAddImageFromFileAndErrorFormatting(t *testing.T) {
 		if got := formatMatrixError(msgs, matrix.ErrImagePackNotImage); got != msgs.ImagePackNotImage() {
 			t.Fatalf("%s not-image error format = %q, want %q", lang, got, msgs.ImagePackNotImage())
 		}
+	}
+}
+
+func TestFilterDiscoveredPacks(t *testing.T) {
+	packs := []matrix.DiscoverableImagePack{
+		{ImagePackSubscription: matrix.ImagePackSubscription{Name: "Cats", RoomName: "Art"}},
+		{ImagePackSubscription: matrix.ImagePackSubscription{Name: "Dogs", RoomName: "Cat Lovers"}, Watched: true},
+		{ImagePackSubscription: matrix.ImagePackSubscription{Name: "Birds", RoomName: "Nature"}},
+	}
+	for _, tc := range []struct {
+		query string
+		count int
+	}{
+		{"", 3}, {"  CAT  ", 2}, {"nature", 1}, {"nothing", 0},
+	} {
+		if got := filterDiscoveredPacks(packs, tc.query); len(got) != tc.count {
+			t.Errorf("filter %q: %+v", tc.query, got)
+		}
+	}
+}
+
+func TestDiscoveredPackPendingShared(t *testing.T) {
+	a, _, _ := newInviteTestApp(t, 600, 300, nil)
+	first, second := &settingsState{app: a}, &settingsState{app: a}
+	pack := matrix.ImagePackSubscription{RoomID: "!cats:example.org", StateKey: "cats"}
+	key := imagePackPendingKey{a.matrix, pack.RoomID, pack.StateKey}
+	a.imagePackSubscriptionsPending.Set(key, true)
+	if !first.discoveredPackBusy(pack) || !second.discoveredPackBusy(pack) {
+		t.Fatal("pending subscription not shared across settings views")
+	}
+	if second.discoveredPackBusy(matrix.ImagePackSubscription{RoomID: pack.RoomID, StateKey: "other"}) {
+		t.Fatal("unrelated pack marked pending")
+	}
+	a.imagePackSubscriptionsPending.Set(key, false)
+	if first.discoveredPackBusy(pack) {
+		t.Fatal("completed subscription still marked pending")
 	}
 }

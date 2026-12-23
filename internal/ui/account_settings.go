@@ -251,6 +251,7 @@ type settingsState struct {
 	subpages             *core.Signal[[]string]
 	matrixEncryptionOpen *core.Signal[bool]
 	stickersTab          *core.Signal[string]
+	stickersQuery        *core.Signal[string]
 	previewPack          *core.Signal[*matrix.ImagePackSubscription]
 	selectedLicense      *core.Signal[*licenseEntry]
 	// flash is the title of the row a search found.
@@ -286,6 +287,7 @@ func newSettingsState(cx *core.Scope, a *App) *settingsState {
 		subpages:             core.NewSignalFunc(cx, []string(nil), nil),
 		matrixEncryptionOpen: core.NewSignal(cx, false),
 		stickersTab:          core.NewSignal(cx, "subscribed"),
+		stickersQuery:        core.NewSignal(cx, ""),
 		previewPack:          core.NewSignal[*matrix.ImagePackSubscription](cx, nil),
 		selectedLicense:      core.NewSignal[*licenseEntry](cx, nil),
 		flash:                core.NewSignal(cx, ""),

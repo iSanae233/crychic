@@ -2521,6 +2521,12 @@ imagePackRemoved: 移除
 imagePackImportPrivacy: 即使在加密房间中，贴纸包图片也会以未加密方式保存在服务器上。
 
 imagePackTabSubscribed: 已订阅
+imagePackTabDiscover: 发现
+stickerSubscriptionsHint: 在“发现”中查找贴纸包，或通过贴纸消息订阅。
+imagePackSearchPacks: 搜索贴纸包
+imagePackDiscoveryEmpty: 暂无可发现的贴纸包
+imagePackDiscoveryEmptyHint: 已加入的房间和空间中的贴纸包会显示在这里。
+imagePackNoMatchingPacks: 没有匹配的贴纸包
 imagePackTabPersonal: 个人收藏
 imagePackSourceRoom: 所属房间
 imagePackOpenRoom: 打开房间详情

@@ -91,6 +91,10 @@ type Service struct {
 	mediaPreviews       mediaPreviews
 	imagePackWatchMu    sync.Mutex
 	personalImagePackMu sync.Mutex
+
+	imagePackDiscoveryRevision atomic.Uint64
+	imagePackWatchConfirmed    atomic.Pointer[jsontext.Value]
+
 	// pollRefreshMu keeps a recount that read older votes from replacing a newer one.
 	pollRefreshMu sync.Mutex
 	// spaceOrderMu serializes rail reorders; spaceOrders holds each space's

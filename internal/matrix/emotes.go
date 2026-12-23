@@ -78,7 +78,7 @@ func (s *Service) SubscribeToRoomPack(ctx context.Context, ref ImageSourcePackRe
 		}
 	}
 
-	return s.updateWatchedImagePacks(ctx, ref.RoomID, ref.StateKey, true)
+	return s.updateWatchedImagePacks(ctx, ref.RoomID, ref.StateKey, true, false)
 }
 
 // RoomEmotePackStatus describes an MSC2545 pack published in a room and whether
@@ -133,24 +133,60 @@ func (s *Service) SetRoomPackWatched(ctx context.Context, roomID id.RoomID, stat
 	if watched {
 		return s.SubscribeToRoomPack(ctx, ImageSourcePackRef{RoomID: roomID, StateKey: stateKey})
 	}
-	return s.updateWatchedImagePacks(ctx, roomID, stateKey, false)
+	return s.updateWatchedImagePacks(ctx, roomID, stateKey, false, false)
 }
 
-func (s *Service) updateWatchedImagePacks(ctx context.Context, roomID id.RoomID, stateKey string, watched bool) error {
+// SubscribeToDiscoveredPack adds a reference only to a pack in an already joined room.
+func (s *Service) SubscribeToDiscoveredPack(ctx context.Context, roomID id.RoomID, stateKey string) error {
+	if s == nil || s.client == nil || s.client.Client == nil || s.client.DB == nil || s.client.Account == nil {
+		return mxerr.ErrClientUnavailable
+	}
+	if !s.joinedRoom(roomID) || len(s.GetRoomImagePackItems(ctx, roomID, stateKey)) == 0 {
+		return ErrImagePackMissing
+	}
+	return s.updateWatchedImagePacks(ctx, roomID, stateKey, true, true)
+}
+
+func (s *Service) updateWatchedImagePacks(ctx context.Context, roomID id.RoomID, stateKey string, watched, requireJoinedPack bool) error {
 	if s == nil || s.client == nil || s.client.Client == nil || s.client.Account == nil {
 		return mxerr.ErrClientUnavailable
 	}
 	s.imagePackWatchMu.Lock()
 	defer s.imagePackWatchMu.Unlock()
-	return s.updateAccountData(ctx, accountDataImagePackRooms.Type, func(raw jsontext.Value) (any, bool, error) {
+	generation := s.imagePackWatchConfirmed.Load()
+	var confirmed jsontext.Value
+	err := s.updateAccountData(ctx, accountDataImagePackRooms.Type, func(raw jsontext.Value) (any, bool, error) {
 		if len(raw) == 0 {
 			err := s.client.Client.GetAccountData(ctx, accountDataEmoteRooms.Type, &raw)
 			if err != nil && !errors.Is(err, mautrix.MNotFound) {
 				return nil, false, err
 			}
 		}
-		return changeImagePackReference(raw, roomID, stateKey, watched)
+		if requireJoinedPack && (!s.joinedRoom(roomID) || len(s.GetRoomImagePackItems(ctx, roomID, stateKey)) == 0) {
+			return nil, false, ErrImagePackMissing
+		}
+		content, write, err := changeImagePackReference(raw, roomID, stateKey, watched)
+		if err == nil {
+			confirmed = raw
+			if write {
+				confirmed, err = json.Marshal(content)
+				// A sync during the read predates this write.
+				generation = s.imagePackWatchConfirmed.Load()
+			}
+		}
+		return content, write, err
 	})
+	if err == nil {
+		if confirmed == nil {
+			confirmed = jsontext.Value("{}")
+		}
+		// Do not replace account data synchronized while this request was in flight.
+		if s.imagePackWatchConfirmed.CompareAndSwap(generation, &confirmed) {
+			s.imagePackDiscoveryRevision.Add(1)
+			s.notify()
+		}
+	}
+	return err
 }
 
 func changeImagePackReference(raw jsontext.Value, roomID id.RoomID, stateKey string, watched bool) (any, bool, error) {

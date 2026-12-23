@@ -6,6 +6,7 @@ package matrix
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"testing"
 
 	"crychic/internal/hicli/database"
+	"crychic/internal/hicli/jsoncmd"
 	"go.mau.fi/util/jsontime"
 	"maunium.net/go/mautrix/event"
 	"maunium.net/go/mautrix/id"
@@ -99,6 +101,31 @@ func TestImagePackSources(t *testing.T) {
 	if len(subscriptions) != 3 || subscriptions[1].Available || subscriptions[1].StateKey != "gone" || subscriptions[0].Count != 1 {
 		t.Fatalf("subscriptions: %+v", subscriptions)
 	}
+	discovered := svc.DiscoverImagePacks(ctx)
+	if len(discovered) != 4 {
+		t.Fatalf("discovered packs: %+v", discovered)
+	}
+	for _, pack := range discovered {
+		switch pack.StateKey {
+		case "local", "root":
+			if pack.Watched {
+				t.Fatalf("unexpected subscription: %+v", pack)
+			}
+		case "parent", "watched":
+			if !pack.Watched {
+				t.Fatalf("missing subscription: %+v", pack)
+			}
+		default:
+			t.Fatalf("unexpected discovered pack: %+v", pack)
+		}
+		if !pack.Available || pack.Count != 1 {
+			t.Fatalf("invalid discovered pack: %+v", pack)
+		}
+	}
+	if err := svc.SubscribeToDiscoveredPack(ctx, unseen, "unseen"); !errors.Is(err, ErrImagePackMissing) {
+		t.Fatal("discovery must not subscribe to an unjoined room")
+	}
+
 	if items := svc.GetRoomImagePackItems(ctx, enabled, "watched"); len(items) != 1 || items[0].URL != "mxc://example.org/watched" {
 		t.Fatalf("room pack items: %+v", items)
 	}
@@ -159,10 +186,14 @@ func TestImagePackParsesFollowSourceChanges(t *testing.T) {
 func TestImagePackWatchMigratesServerReferences(t *testing.T) {
 	t.Parallel()
 	var written []byte
+	var onRead, onWrite func()
 	svc := newHicliTestService(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/"+accountDataImagePackRooms.Type):
+			if onRead != nil {
+				onRead()
+			}
 			if written != nil {
 				w.Write(written)
 				return
@@ -177,6 +208,9 @@ func TestImagePackWatchMigratesServerReferences(t *testing.T) {
 			if err != nil {
 				t.Error(err)
 			}
+			if onWrite != nil {
+				onWrite()
+			}
 			io.WriteString(w, `{}`)
 		default:
 			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
@@ -187,8 +221,42 @@ func TestImagePackWatchMigratesServerReferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc.store.WithLock(func(st *state.Store) { st.Rooms["!room:example.org"] = &state.Room{ID: "!room:example.org"} })
-	if err := svc.SetRoomPackWatched(t.Context(), "!room:example.org", "new", true); err != nil {
+	roomID := id.RoomID("!room:example.org")
+	if err := svc.client.DB.Room.Exec(t.Context(), "INSERT INTO room (room_id) VALUES ($1)", roomID); err != nil {
 		t.Fatal(err)
+	}
+	if err := svc.SubscribeToDiscoveredPack(t.Context(), roomID, "new"); !errors.Is(err, ErrImagePackMissing) {
+		t.Fatal("missing pack must not be subscribed")
+	}
+	key := "new"
+	row, err := svc.client.DB.Event.Upsert(t.Context(), &database.Event{
+		RoomID: roomID, ID: "$new-pack", Sender: inviteSelf, Type: stateImagePack.Type,
+		StateKey: &key, Timestamp: jsontime.UnixMilliNow(),
+		Content: jsontext.Value(`{"images":{"wave":{"url":"mxc://example.org/wave"}}}`), Unsigned: jsontext.Value("{}"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.client.DB.CurrentState.Set(t.Context(), roomID, stateImagePack, key, row, ""); err != nil {
+		t.Fatal(err)
+	}
+	onRead = func() {
+		svc.store.WithLock(func(st *state.Store) { delete(st.Rooms, roomID) })
+	}
+	if err := svc.SubscribeToDiscoveredPack(t.Context(), roomID, key); !errors.Is(err, ErrImagePackMissing) {
+		t.Fatalf("pack must remain joined when writing account data: %v", err)
+	}
+	onRead = nil
+	svc.store.WithLock(func(st *state.Store) { st.Rooms[roomID] = &state.Room{ID: roomID} })
+	if err := svc.SubscribeToDiscoveredPack(t.Context(), roomID, key); err != nil {
+		t.Fatal(err)
+	}
+	if !svc.IsImagePackWatched(t.Context(), roomID, key) {
+		t.Fatal("confirmed pack must be watched before sync")
+	}
+	svc.applySyncComplete(&jsoncmd.SyncComplete{AccountData: map[event.Type]*database.AccountData{accountDataImagePackRooms: {Content: jsontext.Value(`{"rooms":{}}`)}}})
+	if svc.IsImagePackWatched(t.Context(), roomID, key) {
+		t.Fatal("subsequent account-data sync must replace confirmed state")
 	}
 	var result struct {
 		Rooms     map[id.RoomID]map[string]jsontext.Value `json:"rooms"`
@@ -199,6 +267,30 @@ func TestImagePackWatchMigratesServerReferences(t *testing.T) {
 	}
 	if result.Extension != 42 || string(result.Rooms["!existing:example.org"]["old"]) != `{"keep":1}` || string(result.Rooms["!room:example.org"]["new"]) != "{}" || result.Rooms["!room:example.org"]["gone"] != nil {
 		t.Fatalf("account data: %s", written)
+	}
+	if err := svc.SetRoomPackWatched(t.Context(), roomID, key, false); err != nil {
+		t.Fatal(err)
+	}
+	syncEmpty := func() {
+		svc.applySyncComplete(&jsoncmd.SyncComplete{AccountData: map[event.Type]*database.AccountData{accountDataImagePackRooms: {Content: jsontext.Value(`{"rooms":{}}`)}}})
+	}
+	onRead = syncEmpty
+	if err := svc.SubscribeToDiscoveredPack(t.Context(), roomID, key); err != nil {
+		t.Fatal(err)
+	}
+	if !svc.IsImagePackWatched(t.Context(), roomID, key) {
+		t.Fatal("sync during GET must not discard the confirmation of a subsequent write")
+	}
+	onRead = nil
+	if err := svc.SetRoomPackWatched(t.Context(), roomID, key, false); err != nil {
+		t.Fatal(err)
+	}
+	onWrite = syncEmpty
+	if err := svc.SubscribeToDiscoveredPack(t.Context(), roomID, key); err != nil {
+		t.Fatal(err)
+	}
+	if svc.IsImagePackWatched(t.Context(), roomID, key) {
+		t.Fatal("late confirmation must not replace newer sync state")
 	}
 }
 

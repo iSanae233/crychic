@@ -308,6 +308,9 @@ type App struct {
 	downloadsOpen    *core.Signal[bool]
 	update           updateState
 	imagePackUploads *core.Signal[map[imagePackUploadKey]*imagePackUpload]
+
+	imagePackSubscriptionsPending *keyedValues[imagePackPendingKey, bool]
+
 	modalState
 	modalRev *core.Signal[uint64]
 	transferState
@@ -1107,6 +1110,7 @@ func (a *App) Root(cx *core.Scope) core.Node {
 	a.fileDragOver = core.NewSignal(cx, false)
 	a.modalRev = core.NewSignal[uint64](cx, 0)
 	a.imagePackUploads = core.NewSignalFunc[map[imagePackUploadKey]*imagePackUpload](cx, nil, nil)
+	a.imagePackSubscriptionsPending = newKeyedValues[imagePackPendingKey, bool](cx)
 	a.modalState = newModalState(cx)
 	a.installApplicationMenu(cx)
 
