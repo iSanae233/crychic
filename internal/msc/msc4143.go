@@ -9,7 +9,7 @@ import (
 	"crychic/internal/spec"
 )
 
-var MSC4143 = register(Proposal{Number: 4143, Title: "MatrixRTC – Real-time communication over Matrix", Status: Unreleased}).amends(spec.MatrixRTCCoreFramework)
+var MSC4143 = register(Proposal{Number: 4143, Title: "MatrixRTC – Real-time communication over Matrix", Status: Released, Spec: specV120}).amends(spec.MatrixRTCCoreFramework)
 
 var (
 	// RTCSlot is the room state event type that opens a room's call slot.

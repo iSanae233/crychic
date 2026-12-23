@@ -9,7 +9,7 @@ import (
 	"crychic/internal/spec"
 )
 
-var MSC4140 = register(Proposal{Number: 4140, Title: "Cancellable delayed events", Status: Unreleased}).amends(spec.DelayedEvents).uses("UnstableDelay", "UnstableDelayID")
+var MSC4140 = register(Proposal{Number: 4140, Title: "Cancellable delayed events", Status: Released, Spec: specV120}).amends(spec.DelayedEvents).uses("UnstableDelay", "UnstableDelayID")
 
 const delayedEventsPrefix = "org.matrix.msc4140"
 

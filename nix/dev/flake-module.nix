@@ -245,7 +245,11 @@
         MATRIX_SPEC_PROPOSALS = inputs.matrix-spec-proposals;
 
         shellHook = ''
-          ${config.pre-commit.installationScript}
+          if git_dir=$(git rev-parse --path-format=absolute --git-dir 2>/dev/null) \
+            && common_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) \
+            && [ "$git_dir" = "$common_dir" ]; then
+            ${config.pre-commit.installationScript}
+          fi
         ''
         + pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
           export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath crychic.runtimeLibs}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"

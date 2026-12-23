@@ -271,7 +271,7 @@ func (a *App) roomSuggestItems(cx *core.Scope, query string) []composerSuggestIt
 		insert := string(r.CanonicalAlias)
 		if insert == "" {
 			desc = string(r.ID)
-			insert = "https://matrix.to/#/" + string(r.ID)
+			insert = r.ID.URI().MatrixToURL()
 		}
 		if r.IsSpace {
 			desc = locales.SuggestSpaceDesc(cx, desc)

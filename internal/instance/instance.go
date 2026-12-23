@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Crychic Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Package instance takes the lock Crychic builds before nsgo's single_instance: strict held on their data directory, which moving their files out of it takes too (config.MigrateLegacy).
+// Package instance takes an exclusive lock on a directory, which keeps two processes from migrating the same account's databases at once.
 package instance
 
 import (

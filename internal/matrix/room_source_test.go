@@ -85,6 +85,14 @@ func TestMessageSourceShowsStickyDuration(t *testing.T) {
 	if src == nil || !strings.Contains(src.OriginalJSON, want) || !strings.Contains(src.DecryptedJSON, want) {
 		t.Fatalf("source = %+v, want the sticky duration in both envelopes", src)
 	}
+	cacheTestEvent(s, 3, &database.Event{
+		RowID: 3, ID: "$stable", RoomID: "!room:x.org", Sender: "@alice:x.org", Type: "m.rtc.member", Content: jsontext.Value(`{}`),
+		Unsigned: jsontext.Value(`{"sticky_duration_remaining_ms":1000}`), StickyDuration: jsontime.MS(10 * time.Minute),
+	})
+	src = s.GetMessageSource(context.Background(), "!room:x.org", "$stable")
+	if src == nil || !strings.Contains(src.OriginalJSON, `"sticky": {`) || strings.Contains(src.OriginalJSON, "msc4354_sticky") {
+		t.Fatalf("source = %+v, want the stable sticky object", src)
+	}
 	src = s.GetMessageSource(context.Background(), "!room:x.org", "$plain")
 	if src == nil || strings.Contains(src.OriginalJSON, "msc4354_sticky") {
 		t.Fatalf("source = %+v, want no sticky object on a plain event", src)

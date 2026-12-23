@@ -252,7 +252,7 @@ func TestPublishPresenceFallbackAndRollback(t *testing.T) {
 	}
 }
 
-func TestSlidingPresenceLoopAndOfflineMode(t *testing.T) {
+func TestSlidingPresenceLoop(t *testing.T) {
 	t.Parallel()
 	const (
 		self   = id.UserID("@me:example.org")
@@ -319,18 +319,33 @@ func TestSlidingPresenceLoopAndOfflineMode(t *testing.T) {
 	if peerGets.Load() < 2 || selfPuts.Load() != 0 || selfGets.Load() == 0 {
 		t.Fatalf("unexpected loop activity: puts=%d selfGets=%d peerGets=%d", selfPuts.Load(), selfGets.Load(), peerGets.Load())
 	}
-	s.stopLoop()
+}
 
-	// Offline mode still polls self and sends nothing.
-	putsBefore := selfPuts.Load()
-	getsBefore := selfGets.Load()
-	s.prefs().Save(func(p *config.AccountPreferences) { p.PresenceMode = config.PresenceOffline })
-	s.fetchMu.Lock()
-	delete(s.fetched, self)
-	s.fetchMu.Unlock()
+// Offline mode still polls self and sends nothing.
+func TestSlidingPollInOfflineMode(t *testing.T) {
+	t.Parallel()
+	const self = id.UserID("@me:example.org")
+	var selfPuts, selfGets atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path != "/_matrix/client/v3/presence/"+string(self)+"/status" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		if r.Method == http.MethodGet {
+			selfGets.Add(1)
+			_, _ = w.Write([]byte(`{"presence":"online","status_msg":"lunch"}`))
+			return
+		}
+		selfPuts.Add(1)
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer srv.Close()
+
+	s := newTestPresence(t, srv.URL, self, config.PresenceOffline, true)
 	s.pollSliding(t.Context())
-	if selfPuts.Load() != putsBefore || selfGets.Load() != getsBefore+1 {
-		t.Fatalf("offline mode: puts %d->%d, selfGets %d->%d", putsBefore, selfPuts.Load(), getsBefore, selfGets.Load())
+	if selfPuts.Load() != 0 || selfGets.Load() != 1 {
+		t.Fatalf("offline mode: puts=%d selfGets=%d, want 0 and 1", selfPuts.Load(), selfGets.Load())
 	}
 }
 

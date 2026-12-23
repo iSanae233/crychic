@@ -86,6 +86,14 @@ func TestSplitBareRoomAliasesAndMarkdown(t *testing.T) {
 	}
 }
 
+func TestUserMentionLinkIsPercentEncoded(t *testing.T) {
+	t.Parallel()
+	got := formatUserMentionLink("@team/alice:example.org", "Alice")
+	if want := `<a href="https://matrix.to/#/@team%2Falice:example.org">Alice</a>`; got != want {
+		t.Fatalf("link = %q, want %q", got, want)
+	}
+}
+
 // A pill carries the member's own name, not the user ID that disambiguation
 // adds to it.
 func TestBuildTextContentMentionOfDisambiguatedMember(t *testing.T) {

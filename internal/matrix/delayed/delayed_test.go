@@ -190,6 +190,9 @@ func TestUpdatePaths(t *testing.T) {
 		cli, reqs := newTestClient(t, func(w http.ResponseWriter, _ request) {
 			_, _ = io.WriteString(w, `{}`)
 		})
+		if tt.api == Legacy {
+			cli.SpecVersions = &mautrix.RespVersions{UnstableFeatures: map[string]bool{"org.matrix.msc4140": true}}
+		}
 		if err := Update(context.Background(), cli, tt.api, "syd_abc", event.DelayActionCancel); err != nil {
 			t.Fatalf("api %d: %v", tt.api, err)
 		}
@@ -345,16 +348,27 @@ func TestScheduleSticky(t *testing.T) {
 	cli, reqs := newTestClient(t, func(w http.ResponseWriter, _ request) {
 		_ = json.MarshalEncode(jsontext.NewEncoder(w), map[string]string{"delay_id": "d"})
 	})
+	for i, api := range []API{Stable, Unstable} {
+		if _, err := Schedule(t.Context(), cli, api, "!r:x", event.Type{Type: "m.rtc.member", Class: event.MessageEventType}, map[string]any{}, time.Minute, 2*time.Hour, "t"); err != nil {
+			t.Fatal(err)
+		}
+		req := (*reqs)[i]
+		if req.query != "" || req.body["org.matrix.msc4354.sticky_duration_ms"] != float64(3600000) {
+			t.Errorf("API %d: query %q, body %v, want the capped sticky duration in the body", api, req.query, req.body)
+		}
+	}
+	cli.SpecVersions = &mautrix.RespVersions{Versions: []mautrix.SpecVersion{mautrix.MustParseSpecVersion("v1.20")}}
 	if _, err := Schedule(t.Context(), cli, Stable, "!r:x", event.Type{Type: "m.rtc.member", Class: event.MessageEventType}, map[string]any{}, time.Minute, time.Hour, "t"); err != nil {
 		t.Fatal(err)
 	}
-	if got := (*reqs)[0].query; got != "org.matrix.msc4354.sticky_duration_ms=3600000" {
-		t.Errorf("stable API query %q", got)
+	if req := (*reqs)[2]; req.query != "" || req.body["sticky_duration_ms"] != float64(3600000) || len(req.body) != 3 {
+		t.Errorf("v1.20: query %q, body %v, want only the stable name", req.query, req.body)
 	}
+	cli.SpecVersions = nil
 	if _, err := Schedule(t.Context(), cli, Legacy, "!r:x", event.Type{Type: "m.rtc.member", Class: event.MessageEventType}, map[string]any{}, time.Minute, time.Hour, "t"); err != nil {
 		t.Fatal(err)
 	}
-	if got := (*reqs)[1].query; got != "org.matrix.msc4140.delay=60000&org.matrix.msc4354.sticky_duration_ms=3600000" {
+	if got := (*reqs)[3].query; got != "org.matrix.msc4140.delay=60000&org.matrix.msc4354.sticky_duration_ms=3600000" {
 		t.Errorf("legacy query %q", got)
 	}
 }

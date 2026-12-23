@@ -578,7 +578,7 @@ func MautrixToEvent(evt *event.Event) *Event {
 		MegolmSessionID: getMegolmSessionID(evt),
 		TransactionID:   evt.Unsigned.TransactionID,
 		Reactions:       make(map[string]int),
-		StickyDuration:  jsontime.MS(evt.Sticky.GetDuration()),
+		StickyDuration:  jsontime.MS(evt.GetStickyDuration()),
 	}
 	if !strings.HasPrefix(dbEvt.TransactionID, "hicli-mautrix-go_") {
 		dbEvt.TransactionID = ""

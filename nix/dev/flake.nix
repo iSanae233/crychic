@@ -18,7 +18,7 @@
     };
     # The spec release internal/spec targets; bump the tag together with spec.Target.
     matrix-spec-target = {
-      url = "github:matrix-org/matrix-spec/v1.19";
+      url = "github:matrix-org/matrix-spec/v1.20";
       flake = false;
     };
     # The spec's main branch, for sections and newsfragments of the next release.

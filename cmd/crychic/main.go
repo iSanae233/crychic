@@ -134,25 +134,6 @@ func main() {
 				Msg("Logging to file")
 		}
 
-		// Builds before nsgo's directories kept their files under crychic.
-		migrated := false
-		if err := config.MigrateLegacy(config.DefaultLegacyDirs(), dirs, func(from, to string) {
-			migrated = true
-			log.Info().Str("from", from).Str("to", to).Msg("Moved old data")
-		}, func(err error) {
-			log.Warn().Err(err).Msg("Failed to move part of the old data")
-		}); err != nil {
-			if errors.Is(err, config.ErrLegacyRunning) {
-				err = fmt.Errorf("%w; quit it, then start Crychic again", err)
-			}
-			initErr = fmt.Errorf("move the old data: %w", err)
-			cx.Quit()
-			return
-		}
-		if !migrated {
-			log.Debug().Msg("No old data to move")
-		}
-
 		blockOnDowngrade := func(err error, onContinue func()) bool {
 			info, ok := ui.DowngradeInfoFromError(err, crychic.Version)
 			if !ok {

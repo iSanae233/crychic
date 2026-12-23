@@ -5,4 +5,4 @@ package msc
 
 import "crychic/internal/spec"
 
-var MSC4402 = register(Proposal{Number: 4402, Title: "Consistent redirects for .well-known-files", Status: Unreleased}).amends(spec.ServerDiscoveryWellKnownURIs)
+var MSC4402 = register(Proposal{Number: 4402, Title: "Consistent redirects for .well-known-files", Status: Released, Spec: specV120}).amends(spec.ServerDiscoveryWellKnownURIs)

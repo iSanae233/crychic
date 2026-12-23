@@ -78,10 +78,14 @@ func TestRTCPaths(t *testing.T) {
 }
 
 func TestStickyQuery(t *testing.T) {
-	if got := StickyQuery(2*time.Hour, 0); !maps.Equal(got, map[string]string{"org.matrix.msc4354.sticky_duration_ms": "3600000"}) {
+	v120 := &mautrix.RespVersions{Versions: []mautrix.SpecVersion{mautrix.MustParseSpecVersion("v1.20")}}
+	if got := StickyQuery(v120, time.Minute, 0); !maps.Equal(got, map[string]string{"sticky_duration_ms": "60000"}) {
+		t.Errorf("v1.20: %v", got)
+	}
+	if got := StickyQuery(nil, 2*time.Hour, 0); !maps.Equal(got, map[string]string{"org.matrix.msc4354.sticky_duration_ms": "3600000"}) {
 		t.Errorf("capped: %v", got)
 	}
-	if got := StickyQuery(time.Minute, time.Second); !maps.Equal(got, map[string]string{"org.matrix.msc4354.sticky_duration_ms": "60000", "org.matrix.msc4140.delay": "1000"}) {
+	if got := StickyQuery(nil, time.Minute, time.Second); !maps.Equal(got, map[string]string{"org.matrix.msc4354.sticky_duration_ms": "60000", "org.matrix.msc4140.delay": "1000"}) {
 		t.Errorf("unstable: %v", got)
 	}
 }

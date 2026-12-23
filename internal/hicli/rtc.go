@@ -110,12 +110,12 @@ func (h *HiClient) RTCLivekitDelegateDelayedLeave(ctx context.Context, req *maut
 	return &mautrix.RespRTCLivekitDelegateDelayedLeave{}, nil
 }
 
-// StickyQuery builds the sticky and delay send parameters. No spec release
-// has sticky events yet, so only the unstable parameter is sent.
-func StickyQuery(sticky, delay time.Duration) map[string]string {
+// StickyQuery builds the sticky and delay parameters of the send endpoint. The
+// spec has no delay parameter there, so only its unstable name is sent.
+func StickyQuery(versions *mautrix.RespVersions, sticky, delay time.Duration) map[string]string {
 	query := map[string]string{}
 	if sticky > 0 {
-		query[msc.StickyDuration.Unstable] = strconv.FormatInt(min(sticky, event.MaxStickyDuration).Milliseconds(), 10)
+		query[msc.StickyDuration.FormOn(versions)] = strconv.FormatInt(min(sticky, event.MaxStickyDuration).Milliseconds(), 10)
 	}
 	if delay > 0 {
 		query[msc.DelayQuery.Unstable] = strconv.FormatInt(delay.Milliseconds(), 10)
@@ -125,7 +125,7 @@ func StickyQuery(sticky, delay time.Duration) map[string]string {
 
 // SendStickyEvent sends a sticky event; with a delay it returns the delay ID.
 func (h *HiClient) SendStickyEvent(ctx context.Context, roomID id.RoomID, evtType event.Type, content any, sticky, delay time.Duration) (id.EventID, error) {
-	query := StickyQuery(sticky, delay)
+	query := StickyQuery(h.Client.SpecVersions, sticky, delay)
 	room, err := h.DB.Room.GetJoined(ctx, roomID)
 	if err != nil {
 		return "", fmt.Errorf("failed to get room metadata: %w", err)

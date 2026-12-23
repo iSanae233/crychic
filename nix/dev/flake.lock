@@ -38,11 +38,11 @@
     "matrix-spec-main": {
       "flake": false,
       "locked": {
-        "lastModified": 1797464948,
-        "narHash": "sha256-Yk5hMQhNmX7uLCWJDVv9lHtpMt3BI/nBB947HZGzwqc=",
+        "lastModified": 1797702112,
+        "narHash": "sha256-ziVZeuvm+Y2oN6s86TC3+pA33+7/zsIM1eblFeGRQxA=",
         "owner": "matrix-org",
         "repo": "matrix-spec",
-        "rev": "22ad4e5ed5d061d64641b1beaa7b6c1ccfca4265",
+        "rev": "a54c00c461d4d116d1e09355b7d37e7fef2d03c2",
         "type": "github"
       },
       "original": {
@@ -70,16 +70,16 @@
     "matrix-spec-target": {
       "flake": false,
       "locked": {
-        "lastModified": 1783520855,
-        "narHash": "sha256-ZV4QPElm3vGO/Y7erx2RVvjvueQzHvj0SP5bKHHh4NU=",
+        "lastModified": 1797465047,
+        "narHash": "sha256-qZ2Zy9JgUs9QRl6xGW30dzw+Uxz9jZ7zVsN3pzW20/U=",
         "owner": "matrix-org",
         "repo": "matrix-spec",
-        "rev": "b9c3d5ed3b0b46b2b025b4a427119036bc9ed71a",
+        "rev": "e09106c0223a218fc07536ee2095144c484051c0",
         "type": "github"
       },
       "original": {
         "owner": "matrix-org",
-        "ref": "v1.19",
+        "ref": "v1.20",
         "repo": "matrix-spec",
         "type": "github"
       }

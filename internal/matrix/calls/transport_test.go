@@ -57,6 +57,7 @@ func TestParseRTCSupport(t *testing.T) {
 		UnstableFeatures: map[string]bool{"org.matrix.msc4143": true},
 	}
 	none := &mautrix.RespVersions{Versions: []mautrix.SpecVersion{mautrix.SpecV119}}
+	v120 := &mautrix.RespVersions{Versions: []mautrix.SpecVersion{mautrix.MustParseSpecVersion("v1.20")}}
 	tests := []struct {
 		name     string
 		versions *mautrix.RespVersions
@@ -66,6 +67,7 @@ func TestParseRTCSupport(t *testing.T) {
 	}{
 		{"unstable", unstable, delayedOK, RTCUnstable, nil},
 		{"stable flags", unstableLK, delayedOK, RTCStable, nil},
+		{"v1.20 without flags", v120, delayedOK, RTCStable, nil},
 		{"partial", partial, delayed.Support{}, RTCUnstable, []RTCFeature{RTCFeatureStickyEvents, RTCFeatureDelayedEvents}},
 		{"none", none, delayed.Support{}, RTCUnsupported, []RTCFeature{RTCFeatureMatrixRTC, RTCFeatureStickyEvents, RTCFeatureDelayedEvents}},
 	}

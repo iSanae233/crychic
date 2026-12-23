@@ -23,6 +23,9 @@ const (
 	accountRegistryVersion = 1
 )
 
+// errBothCopies is a name both the old and the new directory have: two copies, which are never merged.
+var errBothCopies = errors.New("both directories have files")
+
 type AccountEntry struct {
 	IsGuest       bool   `json:"is_guest,omitempty"`
 	ID            string `json:"id"`

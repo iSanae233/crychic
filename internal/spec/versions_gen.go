@@ -4,7 +4,7 @@ package spec
 
 // Target is the spec release Crychic conforms to: the one the dev shell's
 // MATRIX_SPEC holds. Raise it by moving that input to a newer tag.
-var Target = release("1.19")
+var Target = release("1.20")
 
 // Next is the release the spec's main branch is preparing.
-var Next = release("1.20")
+var Next = release("1.21")

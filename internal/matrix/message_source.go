@@ -128,10 +128,7 @@ func (s *Service) GetMessageSource(ctx context.Context, roomID id.RoomID, eventI
 			content = s.editedContentForDisplay(ev, evType, content)
 		}
 		origEnv["content"] = decodeJSONForDisplay(content)
-		sticky := stickyEnvelope(ev.StickyDuration.Duration)
-		if sticky != nil {
-			origEnv[msc.StickyObject.Unstable] = sticky
-		}
+		addStickyEnvelope(origEnv, ev)
 		if len(ev.Unsigned) > 2 {
 			origEnv["unsigned"] = decodeJSONForDisplay(ev.Unsigned)
 		}
@@ -149,9 +146,7 @@ func (s *Service) GetMessageSource(ctx context.Context, roomID id.RoomID, eventI
 		}
 		// The sticky object sits outside the encrypted payload, so it is
 		// part of the event either way.
-		if sticky := stickyEnvelope(ev.StickyDuration.Duration); sticky != nil {
-			decEnv[msc.StickyObject.Unstable] = sticky
-		}
+		addStickyEnvelope(decEnv, ev)
 		src.DecryptedJSON = marshalPrettyJSON(decEnv)
 	}
 
@@ -255,12 +250,16 @@ func (s *Service) redactedUnsignedEnvelope(ev *database.Event) map[string]any {
 	return nil
 }
 
-// stickyEnvelope rebuilds an event's sticky object from its sticky duration
-// as the local database keeps it, capped at one hour, or returns nil for an
-// event that was not sent sticky.
-func stickyEnvelope(duration time.Duration) map[string]any {
-	if duration <= 0 {
-		return nil
+// addStickyEnvelope rebuilds the sticky object of an event sent sticky from its
+// duration as the local database keeps it, capped at one hour. The database
+// does not keep the object's name, so it follows that of the remaining time.
+func addStickyEnvelope(env map[string]any, ev *database.Event) {
+	if ev.StickyDuration.Duration <= 0 {
+		return
 	}
-	return map[string]any{"duration_ms": duration.Milliseconds()}
+	key := msc.StickyObject.Unstable
+	if gjson.GetBytes(ev.Unsigned, msc.StickyRemaining.Stable).Exists() {
+		key = msc.StickyObject.Stable
+	}
+	env[key] = map[string]any{"duration_ms": ev.StickyDuration.Milliseconds()}
 }

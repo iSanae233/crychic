@@ -79,7 +79,7 @@ func formatUserMentionLink(uid id.UserID, displayName string) string {
 	if label == "" {
 		label = string(uid)
 	}
-	href := "https://matrix.to/#/" + string(uid)
+	href := uid.URI().MatrixToURL()
 	return `<a href="` + html.EscapeString(href) + `">` + html.EscapeString(label) + `</a>`
 }
 
