@@ -101,8 +101,27 @@ jobs:
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
       - run: nix build --print-build-logs --no-link .#crychic
 
-  macos:
-    name: macOS (Apple Silicon)
+  checks-darwin:
+    name: checks (${{ matrix.check }}, darwin-aarch64)
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [go-test-ui, go-test-core]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: NixOS/nix-installer-action@v1
+        with:
+          extra-conf: |
+            experimental-features = nix-command flakes
+      - uses: cachix/cachix-action@v18
+        with:
+          name: crychic
+          skipPush: true
+      - run: nix build --print-build-logs --no-link .#checks.aarch64-darwin.${{ matrix.check }}
+
+  build-darwin:
+    name: build (darwin-aarch64)
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
@@ -114,12 +133,7 @@ jobs:
         with:
           name: crychic
           skipPush: true
-      - name: Run core tests
-        run: nix build --print-build-logs --no-link .#checks.aarch64-darwin.go-test-core
-      - name: Run UI tests
-        run: nix build --print-build-logs --no-link .#checks.aarch64-darwin.go-test-ui
-      - name: Build the macOS application
-        run: nix build --print-build-logs --no-link .#packages.aarch64-darwin.crychic
+      - run: nix build --print-build-logs --no-link .#packages.aarch64-darwin.crychic
 
   dist:
     name: dist (${{ matrix.platform }})
